@@ -1,0 +1,11 @@
+device CC1310F128
+log logs_cc1310.txt
+if cJTAG
+jtagconf -1,-1
+speed 12000
+#increase speed in case of decrease in cable length
+autoconnect 1
+rx 5000
+loadfile rfPacketRx_CC1310_LAUNCHXL_nortos_ccs.hex
+rx 5000
+qc

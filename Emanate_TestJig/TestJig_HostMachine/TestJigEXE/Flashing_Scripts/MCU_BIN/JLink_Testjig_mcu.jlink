@@ -1,0 +1,9 @@
+device STM32L476ZE
+log logs_mcu.txt
+if SWD
+speed 50000
+autoconnect 1
+rx 5000
+loadfile Testjig-sbs-mcu.bin 0x8000000
+rx 5000
+qc
