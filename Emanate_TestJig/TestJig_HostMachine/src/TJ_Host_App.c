@@ -1164,7 +1164,7 @@ void DeInitProcMsgQueue(void)
 	}
 #endif
 
-void ShowTestjigMenu()
+void ShowTestjigMenu()	//c cli
 {
 	g_menu_input = 0;
 	char menu_inp[INPUT_BUF_SIZE] = {0};
@@ -1181,18 +1181,23 @@ void ShowTestjigMenu()
 	CLIPrint(INFO_BOLD, "------------------------------6.Exit-------------------------------\n");
 	CLIPrint(INFO_BOLD, "-------------------------------------------------------------------\n\n");
 
-	if (g_barcode_available) {
+	if (g_barcode_available) 
+	{
 		int fork_retry = INPUT_PROC_RETRY;
 
 		g_barcode_read = BARCODE_NOT_SCANNED;
 
 Menu_Fork_Retry:
-		if (fork_retry) {
+		if (fork_retry) 
+		{
 			g_scanf_proc_pid = fork();
-			if (g_scanf_proc_pid < 0) {
+			if (g_scanf_proc_pid < 0) 
+			{
 				fork_retry--;
 				goto Menu_Fork_Retry;
-			} else if (g_scanf_proc_pid == 0) {
+			} 
+			else if (g_scanf_proc_pid == 0) 
+			{
 				int mq_retry = INPUT_PROC_MQ_RETRY;
 				menu_input_msg_t input = {0};
 				input.msg_type = 1;
@@ -1209,66 +1214,91 @@ Menu_Fork_Retry:
 				} while (--mq_retry);
 
 				exit(EXIT_FAILURE);
-			} else {
+			} 
+			else 
+			{
 				int wstatus;
 				int ret;
 				menu_input_msg_t input;
 
-				while(g_barcode_read != BARCODE_SCANNED) {
+				while(g_barcode_read != BARCODE_SCANNED) 
+				{
 					sleep(1);
-					if (msgrcv(g_mq_scanf_proc, &input, sizeof(input), 1, IPC_NOWAIT) != -1) {
+					if (msgrcv(g_mq_scanf_proc, &input, sizeof(input), 1, IPC_NOWAIT) != -1) 
+					{
 						g_menu_input = input.menu_input;
 						break;
 					}
 
-					if (waitpid(g_scanf_proc_pid, &wstatus, WNOHANG)) {
+					if (waitpid(g_scanf_proc_pid, &wstatus, WNOHANG)) 
+					{
 						break;
 					}
 				}
 				ret = kill(g_scanf_proc_pid, SIGKILL);
-				if (ret == -1) {
+				if (ret == -1) 
+				{
 					perror("Could not kill child process for menu input!");
 					sleep(1);
 					exit(EXIT_FAILURE);
 				}
 
-				if (waitpid(g_scanf_proc_pid, &wstatus, WUNTRACED | WCONTINUED) == -1) {
+				if (waitpid(g_scanf_proc_pid, &wstatus, WUNTRACED | WCONTINUED) == -1) 
+				{
 					perror("Waitpid failed on killing child proc for menu input!");
 					sleep(1);
 					exit(EXIT_FAILURE);
 				}
 			}
-		} else {
+		} 
+		else 
+		{
 			printf("Could not create child process for menu input!");
 			sleep(1);
 			exit(EXIT_FAILURE);
 		}
-	} else {
+	} 
+	else 
+	{
 		CLIPrint(INPUT, "Enter input: ");
 		if (scanf(" %s", menu_inp));
 		g_menu_input = atoi(menu_inp);
 	}
 
-	if (g_menu_input == 1 && g_barcode_read != BARCODE_SCANNED) {
-		if (g_barcode_available) {
-			CLIPrint(INPUT, "Please scan PCBA Number using Barcode Reader or enter manually:\n");
+	if (g_menu_input == 1 && g_barcode_read != BARCODE_SCANNED) 
+	{
+		if (g_barcode_available) 
+		{
+			CLIPrint(INPUT, "Please scan PCB Number using Barcode Reader or enter manually:\n");	//c cli
 		}
 		ChangeState(HOST_STATE_WAIT_FOR_BARCODE);
-	} else if (g_barcode_read == BARCODE_SCANNED) {
+	} 
+	else if (g_barcode_read == BARCODE_SCANNED) 
+	{
 		CLIPrint(INPUT, "Please place a DUT into the Testjig Setup !!!\n\n");
 		g_barcode_read = BARCODE_NOT_SCANNED;
 		memset(&g_temp_pcba_number, 0, sizeof(g_temp_pcba_number));
 		strcpy(g_temp_pcba_number,g_test_results_to_db.PCBA_Number);
 		ChangeState(HOST_STATE_WAIT_FOR_DUT_IN);
-	} else if (g_menu_input == 2) {
+	} 
+	else if (g_menu_input == 2) 
+	{
 		ChangeState(HOST_STATE_CONFIG_TESTJIG);
-	} else if (g_menu_input == 3) {
+	} 
+	else if (g_menu_input == 3) 
+	{
 		ChangeState(HOST_STATE_SHOW_TEST_RESULTS);
-	} else if (g_menu_input == 4) {
+	} 
+	else if (g_menu_input == 4) 
+	{
 		ChangeState(HOST_STATE_COPY_TEST_RESULTS);
-	} else if (g_menu_input == 5) {
+	} 
+	else if (g_menu_input == 5) 
+	{
 		ChangeState(HOST_STATE_DELETE_TEST_RESULTS);
-	} else if (g_menu_input == 6) {
+	} 
+	else if (g_menu_input == 6) 
+	{
 		ChangeState(HOST_STATE_EXIT);
 	}
 }
@@ -1786,8 +1816,8 @@ Barcode_Cancel:
 							CLIPrint(INFO,"Prod FW Flash is%s selected\n",g_gui_resp.u.app.info_msg[2]=='y'?" ":" Not");
 							CLIPrint(INFO,"Functional Test is%s selected\n",g_gui_resp.u.app.info_msg[3]=='y'?" ":" Not");
 						#elif(GUI_EMENATE == 1)
-							g_do_imp_and_volt_testing 		= g_gui_resp.u.app.info_msg[0];
-							g_do_functional_testing 		= g_gui_resp.u.app.info_msg[1];
+							g_do_imp_and_volt_testing 		= g_gui_resp.u.app.info_msg[GUI_CONFIG_IMPEDANCE_INDEX];
+							g_do_functional_testing 		= g_gui_resp.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_INDEX];
 
 							my_info_msg_0 					= g_gui_resp.u.app.my_info_msg[0];
 							my_info_msg_1 					= g_gui_resp.u.app.my_info_msg[1];
@@ -1824,18 +1854,15 @@ Barcode_Cancel:
 
 							break;
 						}
-						else if(g_gui_resp.u.app.info_msg[1]== 'y')	//c
+						else if(g_gui_resp.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_INDEX] == 'y')
 						{
-							//c 2026.11.30 for (int funct_test_items = 0; funct_test_items < MAX_TEST_ID; funct_test_items++)
-							for (int funct_test_items = 0; funct_test_items < (MAX_TEST_ID - 1); funct_test_items++)	//c - -1 to remove reserved_1 test from the slection while all the test are selected
+							for (int funct_test_items = 0; funct_test_items < (MAX_TEST_ID - 1); funct_test_items++)
 							{
-								//c - oc if (g_gui_resp.u.app.info_msg[4 + funct_test_items] == 1) 
-								if (g_gui_resp.u.app.info_msg[2 + funct_test_items] == 1) //c 
+								if (g_gui_resp.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] == 1)
 								{
 									g_funct_test_menu_selected_items[funct_test_items] = TRUE;
 								} 
-								//c - oc else if (g_gui_resp.u.app.info_msg[4+funct_test_items] == -1) 
-								else if (g_gui_resp.u.app.info_msg[2 + funct_test_items] == -1) //c
+								else if (g_gui_resp.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] == -1)
 								{
 									g_funct_test_menu_selected_items[funct_test_items] = FALSE;
 								}
@@ -2005,14 +2032,7 @@ FUNCT_TEST_MENU_RETRY:
 
 				InsertConfigsToDB();
 				#if 1//(GUI_EMENATE == 0)	//default
-					GUIInitAsPerTestConfig();	//c this fun gives run-time error(program collapse) as we have reduced the test-cases
-				#endif
-
-				#if 0 //MY_DEBUG
-					//CLIPrint(0, "\t\t myDebug_g_config_items_value = %s \n", globalString);	//c - added
-					ReadFromGUISocket(&g_gui_resp);
-					gui_test_info_msg_t *gapp_cmd = &(g_gui_resp.u.app);
-					CLIPrint(WARNING, "---------->%s\n", gapp_cmd->info_msg);
+					GUIInitAsPerTestConfig();
 				#endif
 
 				ChangeState(HOST_STATE_SHOW_MENU);
@@ -2055,8 +2075,10 @@ FUNCT_TEST_MENU_RETRY:
 				if (g_open_gui) 
 				{
 					GUIPublishMainMenuDialog();
+
 					ReadFromGUISocket(&g_gui_resp);
 					gui_test_info_msg_t *app_cmd = &(g_gui_resp.u.app);
+
 					if (app_cmd->info_id == RESPONSE_OF_MAIN_MENU_DIALOG) 
 					{
 						if (app_cmd->info_int == 1 && g_barcode_read != BARCODE_SCANNED) 
@@ -2070,11 +2092,15 @@ FUNCT_TEST_MENU_RETRY:
 						{
 							GUIPublishUserStatus(" ");
 							GUIPublishUserAction("Please place a DUT into the Testjig Setup !!!", TRUE);
+
 							g_barcode_read = BARCODE_NOT_SCANNED;
-						        memset(&g_temp_pcba_number, 0, sizeof(g_temp_pcba_number));
-						        strcpy(g_temp_pcba_number,g_test_results_to_db.PCBA_Number);
+
+							memset(&g_temp_pcba_number, 0, sizeof(g_temp_pcba_number));
+							strcpy(g_temp_pcba_number,g_test_results_to_db.PCBA_Number);
+
 							GUIPublishPCBANumber();
 							ChangeState(HOST_STATE_WAIT_FOR_DUT_IN);
+
 							#if MY_DEBUG
 								CLIPrint(0, "\t\t myDebug_\"BARCODE_SCANNED - scanned\" \n");	//c - hitted
 							#endif
@@ -2198,7 +2224,7 @@ FUNCT_TEST_MENU_RETRY:
 					} 
 					else 	//c gui
 					{
-						GUIPublishTextInputPopup("DUT PCBA Input", "Please scan PCBA Number using Barcode Reader or enter manually:", "Continue", "Go Back", 0);
+						GUIPublishTextInputPopup("DUT PCBA Input", "Please scan PCB Number using Barcode Reader or enter manually:", "Continue", "Go Back", 0);
 						if (g_barcode_read == BARCODE_SCANNED) 
 						{
 							#if MY_DEBUG
@@ -2246,7 +2272,7 @@ FUNCT_TEST_MENU_RETRY:
 										GUIPublishMsgWithYesNoPopup("PCBA Error", "Invalid PCBA Number!\nCheck Again", "Go to Main Menu", NULL, 3);
 										sleep(4);
 										ChangeState(HOST_STATE_SHOW_MENU);
-										goto END_PCBA_INPUT;
+										goto END_PCB_INPUT;
 									}
 
 								} 
@@ -2279,13 +2305,13 @@ FUNCT_TEST_MENU_RETRY:
 								{
 									ChangeState(HOST_STATE_SHOW_MENU);
 									//c 2026.12.02 sleep(1);
-									goto END_PCBA_INPUT;
+									goto END_PCB_INPUT;
 								}
 							}
 						} 
 						else 
 						{
-							CLIPrint(INPUT, "\nPlease enter PCBA number:");
+							CLIPrint(INPUT, "\nPlease enter PCB number:");
 							if (scanf("%s", input_buf));
 						}
 
@@ -2309,7 +2335,7 @@ FUNCT_TEST_MENU_RETRY:
 								GUIPublishMsgWithYesNoPopup("PCBA Error", "Invalid PCBA Number!\nCheck Again", "Go to Main Menu", NULL, 3);
 								sleep(4);
 								ChangeState(HOST_STATE_SHOW_MENU);
-								goto END_PCBA_INPUT;
+								goto END_PCB_INPUT;
 							}
 						}
 					} while(1);
@@ -2323,7 +2349,7 @@ FUNCT_TEST_MENU_RETRY:
 				{
 					GUIPublishPCBANumber();
 				}
-END_PCBA_INPUT:
+END_PCB_INPUT:
 				break;
 			}
 

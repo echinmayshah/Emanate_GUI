@@ -403,7 +403,8 @@ public:
 		QMetaObject::connectSlotsByName(MainWindow);
 	} // setupUi
 
-	void retranslateUi(QMainWindow *MainWindow) {
+	void retranslateUi(QMainWindow *MainWindow) 
+	{
 		MainWindow->setWindowTitle(QApplication::translate("MainWindow", "MainWindow", nullptr));
 		label_2->setText(QApplication::translate("MainWindow", 
 			"<html><head/><body><p><span style=\" color:#0000cd; font-size: 32px;\">ACL DIGITAL</span></p><p><span style=\" color:#0000cd; font-size: 9px; font-weight: normal; color:black;\">\302\251 COPYRIGHT 2022 ACL DIGITAL </span></p></body></html>", 

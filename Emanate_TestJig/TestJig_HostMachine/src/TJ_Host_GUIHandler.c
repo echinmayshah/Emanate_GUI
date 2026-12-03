@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <errno.h>
 #include <string.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -18,6 +19,7 @@
 #include "TJ_Host_App.h"
 #include "TJ_Host_GUIHandler.h"
 #include "TJ_Host_DBHandler.h"
+#include "TJ_Host_CLIHandler.h"
 
 int g_gui_nw_socket = -1;
 int g_gui_socket_fd = -1;
@@ -154,13 +156,42 @@ int CreateGUIProcess(void) {
 	return TRUE;
 }
 
-int ReadFromGUISocket(gui_test_cmd_t *info_cmd) {
+int ReadFromGUISocket(gui_test_cmd_t *info_cmd)
+{
+	#if 1 //MY_DEBUG
+		CLIPrint(0, "\t\t myDebug_ReadFromGUISocket_Entry \n\r");	//c - added
+	#endif
+
 	memset(info_cmd, 0, sizeof(gui_test_cmd_t));
-	int count = read(g_gui_nw_socket, info_cmd, sizeof(gui_test_cmd_t));
-	//printf("Host App Socket Read returns: %d\n", count);	//ANKZ
-	//gui_test_info_msg_t *app_cmd = &(info_cmd->u.app);
-	//printf("Host App Socket Read: %d\n", app_cmd->info_id);
-	return count;
+	size_t received = 0;
+	while (received < sizeof(gui_test_cmd_t))
+	{
+		ssize_t count = read(g_gui_nw_socket,
+			(char *)info_cmd + received, sizeof(gui_test_cmd_t) - received);
+		if (count < 0 && errno == EINTR)
+		{
+			continue;
+		}
+		if (count <= 0)
+		{
+			if (count == 0)
+			{
+				fprintf(stderr, "GUI socket closed while receiving a command.\n");
+			}
+			else
+			{
+				perror("Failed to read GUI command");
+			}
+			return -1;
+		}
+		received += (size_t)count;
+	}
+
+	#if 1 //MY_DEBUG
+		CLIPrint(0, "\t\t myDebug_ReadFromGUISocket_Exit \n\r");	//c - added
+	#endif
+
+	return (int)received;
 }
 
 int GUIResetAll(void) {
@@ -187,22 +218,22 @@ int GUIInitAsPerTestConfig(void)
 	info_cmd.u.app.info_msg[3] = g_do_functional_testing;
 	#endif
 
-	info_cmd.u.app.info_msg[0] = 1;//g_do_imp_and_volt_testing;
+	info_cmd.u.app.info_msg[GUI_CONFIG_IMPEDANCE_INDEX] =
+		(g_do_imp_and_volt_testing == 'y' || g_do_imp_and_volt_testing == 'Y') ? 1 : 0;
 	//info_cmd.u.app.info_msg[1] = 1;//g_do_dut_testing_fw_flashing;
 	//info_cmd.u.app.info_msg[2] = 1;//g_do_dut_production_fw_flashing;
-	info_cmd.u.app.info_msg[1] = 1;//g_do_functional_testing;	//c - 2026.11.16
+	info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_INDEX] =
+		(g_do_functional_testing == 'y' || g_do_functional_testing == 'Y') ? 1 : 0;
 
 	for (int funct_test_items = 0; funct_test_items < MAX_TEST_ID; funct_test_items++) 
 	{
 		if (g_funct_test_menu_selected_items[funct_test_items]) 
 		{
-			//info_cmd.u.app.info_msg[4 + funct_test_items] = 1;
-			info_cmd.u.app.info_msg[2 + funct_test_items] = 1;
+			info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] = 1;
 		} 
 		else
 		{ 
-			//info_cmd.u.app.info_msg[4 + funct_test_items] = -1;
-			info_cmd.u.app.info_msg[2 + funct_test_items] = -1;
+			info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] = -1;
 		}
 	}
 
@@ -278,12 +309,12 @@ int GUIPublishMainConfigDialog(int take_testjig_id)
 	info_cmd.u.app.info_id = SHOW_MAIN_CONFIG_DIALOG;
 	info_cmd.u.app.info_int = take_testjig_id;
 
-	info_cmd.u.app.info_msg[0] = g_do_imp_and_volt_testing;
+	info_cmd.u.app.info_msg[GUI_CONFIG_IMPEDANCE_INDEX] = g_do_imp_and_volt_testing;
 	#if TO_REMOVE_FLASHING_N_OTHER
 		info_cmd.u.app.info_msg[1] = g_do_dut_testing_fw_flashing;
 		info_cmd.u.app.info_msg[2] = g_do_dut_production_fw_flashing;
 	#endif
-	info_cmd.u.app.info_msg[1] = g_do_functional_testing;	//c - 2026.11.16
+	info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_INDEX] = g_do_functional_testing;
 
 	for (int funct_test_items = 0; funct_test_items < MAX_TEST_ID; funct_test_items++) 
 	{
@@ -292,7 +323,7 @@ int GUIPublishMainConfigDialog(int take_testjig_id)
 			#if TO_REMOVE_FLASHING_N_OTHER
 				info_cmd.u.app.info_msg[4 + funct_test_items] = 1;
 			#else 
-				info_cmd.u.app.info_msg[2 + funct_test_items] = 1;
+				info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] = 1;
 			#endif
 		} 
 		else
@@ -300,7 +331,7 @@ int GUIPublishMainConfigDialog(int take_testjig_id)
 			#if TO_REMOVE_FLASHING_N_OTHER
 				info_cmd.u.app.info_msg[4 + funct_test_items] = -1;
 			#else
-				info_cmd.u.app.info_msg[2 + funct_test_items] = -1;
+				info_cmd.u.app.info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + funct_test_items] = -1;
 			#endif
 		}
 	}
@@ -465,7 +496,8 @@ int GUIPublishPCBANumber(void) {
 	return write(g_gui_nw_socket, &info_cmd, sizeof(gui_test_cmd_t));
 }
 
-int GUIPublishHWRevision(void) {
+int GUIPublishHWRevision(void) 
+{
 	gui_test_cmd_t info_cmd;
 
 	memset(&info_cmd, 0, sizeof(gui_test_cmd_t));

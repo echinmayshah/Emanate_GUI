@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <QListWidget>
 #include <QListWidgetItem>
+#include <cstring>
 #include <string>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -655,17 +656,6 @@ void MainWindow::updateOnHostAppInit(gui_test_info_msg_t *app_cmd)
 	fontCancel.setWeight(50);
 	fontCancel.setStrikeOut(true);
 
-	{	//c - to disable all the test at power-on
-		static uint8_t init = 0;
-		if(init == 0)
-		{
-			//app_cmd->info_msg
-			//memset(app_cmd->info_msg, '0', 1023);
-			strcpy(app_cmd->info_msg, "");
-			init = 1;
-		}
-	}
-
 	memset(g_config_items_value, '0', sizeof(g_config_items_value));
 	strcpy(g_config_items_value, app_cmd->info_msg);
 	
@@ -687,54 +677,36 @@ void MainWindow::updateOnHostAppInit(gui_test_info_msg_t *app_cmd)
 	}
 	#endif
 
-	for(volatile int i = 0; i < MAIN_CONFIG_MAX_ITEMS + MAX_TEST_ID; i++) 
+	var_Imp_n_Volt = app_cmd->info_msg[GUI_CONFIG_IMPEDANCE_INDEX] == 1;
+	var_Func = app_cmd->info_msg[GUI_CONFIG_FUNCTIONAL_INDEX] == 1;
+
+	auto setTestEnabled = [this](int testIndex, bool enabled)
 	{
-		if(i == 0)	//impTest, voltTest
+		QLabel *label = findChild<QLabel *>(
+			g_gui_test_fields_config[testIndex][GUI_TEST_FIELDS_NAME_ID_INDEX]);
+		if (label == nullptr)
 		{
-			if(var_Imp_n_Volt == 1)
-			{
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_ENABLED_COLOR"}");
-				pLabel->setFont(fontSet);
-
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i+1][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_ENABLED_COLOR"}");
-				pLabel->setFont(fontSet);
-
-				qDebug("g_config_items_value[%d] == 1 run \r\n", i);
-			}
-			else 
-			{
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_DISABLED_COLOR"}");
-				pLabel->setFont(fontCancel);
-
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i+1][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_DISABLED_COLOR"}");
-				pLabel->setFont(fontCancel);
-
-				qDebug("g_config_items_value[%d] != 1 run \r\n", i);
-			}
+			return;
 		}
-		else if(i == 2)
-		{
-			qDebug("g_config_items_value[%d] entry \r\n", i);
-		}
-		else if(i > 2)
-		{
-			if (g_config_items_value[i] != 1) 
-			{
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i-1][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_DISABLED_COLOR"}");
-				pLabel->setFont(fontCancel);
-			}
-			else 
-			{
-				pLabel = findChild<QLabel *>(g_gui_test_fields_config[i-1][GUI_TEST_FIELDS_NAME_ID_INDEX]);
-				pLabel->setStyleSheet("QLabel { "TEST_ENABLED_COLOR"}");
-				pLabel->setFont(fontSet);
-			}
-		}
+		label->setStyleSheet(enabled
+			? "QLabel { "TEST_ENABLED_COLOR"}"
+			: "QLabel { "TEST_DISABLED_COLOR"}");
+		label->setFont(enabled ? fontSet : fontCancel);
+	};
+
+	const bool functionalEnabled = var_Func == 1;
+	const bool allFunctionalTests =
+		app_cmd->info_msg[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET] == 1;
+	for (int testIndex = IMPEDANCE_TEST; testIndex <= VOLTAGE_TEST; ++testIndex)
+	{
+		setTestEnabled(testIndex, var_Imp_n_Volt == 1);
+	}
+	for (int testIndex = GREEN_LED_TEST; testIndex < SQL_DB_TEST_RESULTS_COUNT; ++testIndex)
+	{
+		const int menuIndex = testIndex - GREEN_LED_TEST + 1;
+		const int configIndex = GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + menuIndex;
+		const bool selected = allFunctionalTests || app_cmd->info_msg[configIndex] == 1;
+		setTestEnabled(testIndex, functionalEnabled && selected);
 	}
 }
 #endif
@@ -1036,42 +1008,28 @@ void MainWindow::socket_disconnected()
 
 void MainWindow::read_app_socket()
 {
-    char *buff = (char *)test_cmd;
-    int count, rcvd_count;
+    pendingSocketData.append(tcpSocket->readAll());
+    const int commandSize = static_cast<int>(sizeof(gui_test_cmd_t));
 
-	if(is_ubuntu_16_04 == TRUE)
-	{
-    	rcvd_count = in.readRawData(buff, sizeof(gui_test_cmd_t) * MAX_CMD_COUNT);
-	} 
-	else 
-	{
-		rcvd_count = tcpSocket->read(buff, sizeof(gui_test_cmd_t) * MAX_CMD_COUNT);
-	}
-    rcvd_count /= sizeof(gui_test_cmd_t);
-    //qDebug() << "count = " << rcvd_count;
-
-    for (count = 0; count < rcvd_count; count++)
+    while (pendingSocketData.size() >= commandSize)
     {
-        //qDebug() << "Test CMD Type = " << test_cmd[count].cmd_type;
-        if (test_cmd[count].cmd_type == TEST_CMD_STATUS)
+        gui_test_cmd_t command;
+        std::memcpy(&command, pendingSocketData.constData(), sizeof(command));
+        pendingSocketData.remove(0, commandSize);
+
+        if (command.cmd_type == TEST_CMD_STATUS)
         {
-            updateTestStatus(&test_cmd[count]);
+            updateTestStatus(&command);
         }
-        else if (test_cmd[count].cmd_type == TEST_CMD_APPLICATION)
+        else if (command.cmd_type == TEST_CMD_APPLICATION)
         {
-            updateApplication(&test_cmd[count]);
+            updateApplication(&command);
         }
-        memset(&test_cmd[count], 0, sizeof(gui_test_cmd_t));
     }
 
 	#if 0	//c - added
-		qDebug("rcvd_count = %d \r\n", rcvd_count);
+		qDebug("pendingSocketData.size() = %d \r\n", pendingSocketData.size());
 
-		qDebug("test_cmd[0] = %c \r\n", test_cmd[0]);
-		qDebug("test_cmd[1] = %c \r\n", test_cmd[1]);
-		qDebug("test_cmd[2] = %c \r\n", test_cmd[2]);
-		qDebug("test_cmd[3] = %c \r\n", test_cmd[3]);
-		qDebug("test_cmd[4] = %c \r\n", test_cmd[4]);
 	#endif
 }
 
@@ -1293,7 +1251,7 @@ void MainConfigDialog::createListWidget()
 		item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
 		item->setCheckState(Qt::Unchecked);
 
-		if (g_config_items_value[MAIN_CONFIG_MAX_ITEMS + i] == 1) 
+		if (g_config_items_value[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + i] == 1)
 		{
 			item->setCheckState(Qt::Checked);
 			if (i == 0) 
@@ -1301,7 +1259,7 @@ void MainConfigDialog::createListWidget()
 				check_all = true;
 			}
 		} 
-		else if (g_config_items_value[MAIN_CONFIG_MAX_ITEMS + i] == -1) 
+		else if (g_config_items_value[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + i] == -1)
 		{
 			if (check_all) 
 			{
@@ -1602,11 +1560,11 @@ void MainConfigDialog::save()
 		item = functTestConfigWidget->item(i);
 		if(item->checkState() == Qt::Checked) 
 		{
-			g_config_items_value[MAIN_CONFIG_MAX_ITEMS + i] = 1;
+			g_config_items_value[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + i] = 1;
 		} 
 		else if (item->checkState() == Qt::Unchecked) 
 		{
-			g_config_items_value[MAIN_CONFIG_MAX_ITEMS + i] = -1;
+			g_config_items_value[GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + i] = -1;
 		}
 	}
 
@@ -1639,7 +1597,8 @@ void MainConfigDialog::save()
 
 	gui_resp.u.app.info_id = RESPONSE_OF_MAIN_CONFIG_DIALOG;
 	gui_resp.u.app.info_int = 1;
-	strncpy(gui_resp.u.app.info_msg, g_config_items_value, MAIN_CONFIG_MAX_ITEMS + MAX_TEST_ID);
+	strncpy(gui_resp.u.app.info_msg, g_config_items_value,
+		GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET + MAX_TEST_ID);
 	obj->write_to_socket(&gui_resp);
 
 	delete this;

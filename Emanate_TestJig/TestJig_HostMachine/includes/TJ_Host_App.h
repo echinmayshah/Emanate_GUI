@@ -21,6 +21,7 @@
 #define DUT_EN                          0 
 #define INTERNET_MUST                   0    
 #define UART_FAIL_DETECTION             0 
+//#define HW_REV_USER_INPUT_EN            1
 
 
 

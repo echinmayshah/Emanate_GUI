@@ -134,13 +134,16 @@ int ReadBarcode(FILE *fp, char *read_buf)
 {
 	int offset = 0;
 	struct input_event ip;
-	while (1) {
+	while (1) 
+	{
 		if (fread(&ip, sizeof(struct input_event), COUNT, fp));
-		if ((ip.type == EV_KEY) && (ip.value == 1)) {
+		if ((ip.type == EV_KEY) && (ip.value == 1)) 
+		{
 #ifdef DEBUG_BARCODE
 			DumpEvent(&ip);
 #endif
-			if (ip.code == KEY_LEFTSHIFT) {
+			if (ip.code == KEY_LEFTSHIFT) 
+			{
 				continue;
 			}
 
@@ -148,7 +151,8 @@ int ReadBarcode(FILE *fp, char *read_buf)
 			read_buf[offset] = key2char_map[ip.code];
 			offset++;
 
-			if (ip.code == KEY_ENTER) { /*|| BARCODE_LENGTH == offset*/
+			if (ip.code == KEY_ENTER) 
+			{ /*|| BARCODE_LENGTH == offset*/
 				read_buf[offset] = '\0';
 				break;
 			}
@@ -158,25 +162,36 @@ int ReadBarcode(FILE *fp, char *read_buf)
 	return 0;
 }
 
-void *BarcodeReaderHandler(void *arg) {
-	do {
-		if (barcode_handle == NULL) {
+void *BarcodeReaderHandler(void *arg) 
+{
+	do 
+	{
+		if (barcode_handle == NULL) 
+		{
 			printf("Barcode Reader not found!!!\n");
 			continue;
-		} else {	// Read Barcode
-			if (ReadBarcode(barcode_handle, g_test_results_to_db.PCBA_Number) != 0 ) {
+		} 
+		else 
+		{	// Read Barcode
+			if (ReadBarcode(barcode_handle, g_test_results_to_db.PCBA_Number) != 0 ) 
+			{
 				printf("Error in reading barcode!\n");
-			} else {
+			} 
+			else 
+			{
 //				printf("BARCODE SCANNED!\n");
 			}
 		}
 		
 //		printf("PCBA Number scanned : %s\n", g_test_results_to_db.PCBA_Number);
-		if (IsBarcodeValid(g_test_results_to_db.PCBA_Number)) {
+		if (IsBarcodeValid(g_test_results_to_db.PCBA_Number)) 
+		{
 			g_barcode_read = BARCODE_SCANNED;
 			GUIClosePCBAInputPopup();
-		} else {
-			printf("Invalid PCBA barcode, please SCAN AGAIN!");
+		} 
+		else 
+		{
+			printf("Invalid PCB barcode, please SCAN AGAIN!");
 		}
 
 		sleep(1);

@@ -3,6 +3,13 @@
 
 #include "TJ_Host_DBHandler.h"
 
+enum
+{
+    GUI_CONFIG_IMPEDANCE_INDEX = 0,
+    GUI_CONFIG_FUNCTIONAL_INDEX = 1,
+    GUI_CONFIG_FUNCTIONAL_TESTS_OFFSET = 2
+};
+
 typedef enum 
 {
     TEST_CMD_STATUS,

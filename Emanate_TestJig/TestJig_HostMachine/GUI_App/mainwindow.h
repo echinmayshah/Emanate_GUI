@@ -5,6 +5,7 @@
 #include <QScreen>
 #include <QTcpSocket>
 #include <QDataStream>
+#include <QByteArray>
 #include <QLabel>
 #include <QPushButton>
 #include <QTimer>
@@ -267,6 +268,7 @@ private:
     void updateExecutionTime(const char *exe_time);
     void updateFinalResult(int result);
     Ui::MainWindow *ui;
+    QByteArray pendingSocketData;
     QTimer  *timer;
     int flag_status;
     int timer_count = 0;
